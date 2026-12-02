@@ -1,0 +1,395 @@
+import { COLOR_OPTIONS } from './colors.js';
+import { randomInt, randomFloat } from './random.js';
+import { createWheel, mod } from './wheel.js';
+import { sound } from './audio.js';
+import { createConfetti } from './confetti.js';
+
+/* ---------- Config ---------- */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const SPIN_DURATION = 4400; // ms of main spin (+ ~260 ms wind-up ≈ 4.7 s total)
+const WINDUP_DURATION = 260;
+const ALIGN_DURATION = 750;
+const RESET_DURATION = 900;
+
+/* ---------- DOM ---------- */
+const $ = (id) => document.getElementById(id);
+const dom = {
+  root: document.documentElement,
+  rotor: $('wheel-rotor'),
+  svg: $('wheel-svg'),
+  pointer: $('wheel-pointer'),
+  wheel: $('wheel'),
+  spinBtn: $('spin-btn'),
+  spinLabel: $('spin-label'),
+  resetBtn: $('reset-btn'),
+  soundBtn: $('sound-toggle'),
+  spinCount: $('spin-count'),
+  lastResult: $('last-result'),
+  phones: $('phones'),
+  result: $('result'),
+  resultEyebrow: $('result-eyebrow'),
+  resultName: $('result-name'),
+  resultTagline: $('result-tagline'),
+  resultDesc: $('result-desc'),
+  picker: $('picker'),
+  swatches: $('swatches'),
+  screenFinish: $('screen-finish'),
+  screenDate: $('screen-date'),
+  status: $('sr-status'),
+  confetti: $('confetti'),
+};
+
+/* ---------- State ---------- */
+const state = {
+  rotation: 0, // degrees, clockwise
+  spinning: false,
+  spins: 0,
+  hasSpun: false,
+  selectedId: null,
+};
+
+const wheel = createWheel(dom.svg, COLOR_OPTIONS);
+const confetti = createConfetti(dom.confetti);
+const byId = new Map(COLOR_OPTIONS.map((c) => [c.id, c]));
+
+/* ---------- Easing ---------- */
+const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
+const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeInOutSine = (t) => -(Math.cos(Math.PI * t) - 1) / 2;
+
+/* ---------- Wheel rotation ---------- */
+function setRotation(deg) {
+  state.rotation = deg;
+  dom.rotor.style.transform = `rotate(${deg}deg)`;
+}
+
+let pointerAnim = null;
+function flickPointer() {
+  if (reducedMotion.matches || typeof dom.pointer.animate !== 'function') return;
+  if (pointerAnim && pointerAnim.playState === 'running') return;
+  pointerAnim = dom.pointer.animate(
+    [{ transform: 'rotate(0deg)' }, { transform: 'rotate(-16deg)', offset: 0.3 }, { transform: 'rotate(0deg)' }],
+    { duration: 150, easing: 'ease-out' }
+  );
+}
+
+let activeAnimation = null;
+/**
+ * Animate the wheel to an absolute rotation. Resolves true when finished,
+ * false if it was cancelled by a newer animation.
+ */
+function animateRotation(target, duration, easing) {
+  if (activeAnimation) activeAnimation.cancel();
+  const from = state.rotation;
+  const start = performance.now();
+  let lastPeg = Math.floor(from / wheel.pegAngle);
+
+  return new Promise((resolve) => {
+    let rafId = 0;
+    let done = false;
+    const finish = (completed) => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(rafId);
+      if (activeAnimation === handle) activeAnimation = null;
+      resolve(completed);
+    };
+    const handle = { cancel: () => finish(false) };
+    activeAnimation = handle;
+
+    const step = (now) => {
+      if (done) return;
+      const t = duration <= 0 ? 1 : Math.min(1, (now - start) / duration);
+      const rotation = from + (target - from) * easing(t);
+      setRotation(rotation);
+      const peg = Math.floor(rotation / wheel.pegAngle);
+      if (peg !== lastPeg) {
+        lastPeg = peg;
+        sound.tick();
+        flickPointer();
+      }
+      if (t < 1) rafId = requestAnimationFrame(step);
+      else finish(true);
+    };
+    rafId = requestAnimationFrame(step);
+  });
+}
+
+/** Keep the stored angle small; visually identical. */
+function normalizeRotation() {
+  setRotation(mod(state.rotation, 360));
+}
+
+/** Shortest rotation that centres segment `index` under the pointer. */
+function rotationToCenter(index) {
+  const desired = mod(-(index + 0.5) * wheel.segmentAngle, 360);
+  const diff = mod(desired - mod(state.rotation, 360) + 180, 360) - 180;
+  return state.rotation + diff;
+}
+
+/* ---------- UI updates ---------- */
+function applyFinish(color) {
+  const s = dom.root.style;
+  s.setProperty('--finish-light', color.finish.light);
+  s.setProperty('--finish-base', color.finish.base);
+  s.setProperty('--finish-dark', color.finish.dark);
+  s.setProperty('--frame-light', color.frame.light);
+  s.setProperty('--frame-base', color.frame.base);
+  s.setProperty('--frame-dark', color.frame.dark);
+  s.setProperty('--ambient', color.accent);
+  dom.screenFinish.textContent = color.name;
+}
+
+function restartAnimation(node, className) {
+  node.classList.remove(className);
+  void node.offsetWidth; // force reflow so the animation replays
+  node.classList.add(className);
+}
+
+function showResult(color, source) {
+  dom.result.dataset.state = source;
+  dom.result.style.setProperty('--chip', color.swatch);
+  dom.result.style.setProperty('--chip-light', color.finish.light);
+  dom.result.style.setProperty('--accent', color.accent);
+  dom.resultEyebrow.textContent = source === 'spin' ? 'The wheel has chosen' : 'Your selection';
+  dom.resultName.textContent = color.name;
+  dom.resultTagline.textContent = color.tagline;
+  dom.resultDesc.textContent = color.description;
+  restartAnimation(dom.result, 'is-revealing');
+  restartAnimation(dom.phones, 'is-changing');
+}
+
+function showIdleResult() {
+  dom.result.dataset.state = 'idle';
+  dom.result.classList.remove('is-revealing');
+  dom.resultEyebrow.textContent = 'Ready when you are';
+  dom.resultName.textContent = 'Find your finish';
+  dom.resultTagline.textContent = '';
+  dom.resultDesc.textContent =
+    'Spin the wheel for a random pick, or choose a finish below. The iPhone preview updates instantly.';
+}
+
+function updateRadios(id) {
+  dom.swatches.querySelectorAll('input[type="radio"]').forEach((input) => {
+    input.checked = input.value === id;
+  });
+}
+
+function updateCounter() {
+  dom.spinCount.textContent = String(state.spins);
+  restartAnimation(dom.spinCount, 'is-bumped');
+}
+
+function updateLastResult(color) {
+  if (!color) {
+    dom.lastResult.textContent = '—';
+    dom.lastResult.style.removeProperty('--dot');
+    dom.lastResult.classList.remove('has-dot');
+    return;
+  }
+  dom.lastResult.textContent = color.name;
+  dom.lastResult.style.setProperty('--dot', color.swatch);
+  dom.lastResult.classList.add('has-dot');
+}
+
+function updateSpinLabel() {
+  dom.spinLabel.textContent = state.spinning ? 'Spinning…' : state.hasSpun ? 'Spin Again' : 'Spin the Wheel';
+}
+
+function setBusy(busy) {
+  state.spinning = busy;
+  document.body.classList.toggle('is-spinning', busy);
+  dom.spinBtn.setAttribute('aria-disabled', String(busy));
+  dom.resetBtn.setAttribute('aria-disabled', String(busy));
+  dom.picker.disabled = busy;
+  updateSpinLabel();
+}
+
+function announce(message) {
+  dom.status.textContent = '';
+  // Small delay so repeated identical messages are still announced.
+  window.setTimeout(() => {
+    dom.status.textContent = message;
+  }, 50);
+}
+
+function celebrate(color) {
+  sound.win();
+  if (reducedMotion.matches) return;
+  const rect = dom.wheel.getBoundingClientRect();
+  confetti.burst({
+    x: rect.left + rect.width / 2,
+    y: rect.top + rect.height * 0.35,
+    colors: [color.swatch, color.finish.light, color.accent, '#f5f5f7', '#d9c08a'],
+  });
+}
+
+/* ---------- Actions ---------- */
+function select(id, source) {
+  const color = byId.get(id);
+  if (!color) return;
+  state.selectedId = id;
+  updateRadios(id);
+  applyFinish(color);
+  showResult(color, source);
+  wheel.setHighlight(COLOR_OPTIONS.indexOf(color));
+}
+
+async function spin() {
+  if (state.spinning) return;
+  sound.unlock();
+  confetti.clear();
+  setBusy(true);
+  wheel.setHighlight(null);
+  announce('Spinning the wheel…');
+
+  // 1. Pick the winner with an unbiased, cryptographically secure draw.
+  const winnerIndex = randomInt(COLOR_OPTIONS.length);
+  // 2. Land somewhere inside that segment, away from the edges.
+  const offsetInSegment = 0.12 + randomFloat() * 0.76;
+  const landingLocalAngle = (winnerIndex + offsetInSegment) * wheel.segmentAngle;
+  const desired = mod(-landingLocalAngle, 360);
+
+  state.spins += 1;
+  updateCounter();
+
+  const fast = reducedMotion.matches;
+  // Short wind-up pull-back before the release.
+  if (!fast) await animateRotation(state.rotation - 9, WINDUP_DURATION, easeInOutSine);
+
+  const turns = fast ? 1 : 5 + randomInt(3); // 5–7 full turns
+  const delta = mod(desired - mod(state.rotation, 360), 360);
+  const target = state.rotation + turns * 360 + delta;
+  const completed = await animateRotation(target, fast ? 1400 : SPIN_DURATION, easeOutQuart);
+
+  normalizeRotation();
+  // 3. The displayed winner is read back from the wheel's final angle,
+  //    so what the pointer shows is always what the page reports.
+  const landed = COLOR_OPTIONS[wheel.indexAt(state.rotation)];
+
+  state.hasSpun = true;
+  setBusy(false);
+  if (!completed) return;
+
+  select(landed.id, 'spin');
+  updateLastResult(landed);
+  celebrate(landed);
+  announce(`The wheel landed on ${landed.name}. ${landed.tagline}.`);
+}
+
+function selectManually(id) {
+  if (state.spinning || !byId.has(id)) return;
+  sound.unlock();
+  const color = byId.get(id);
+  select(id, 'manual');
+  announce(`${color.name} selected. ${color.tagline}.`);
+  animateRotation(rotationToCenter(COLOR_OPTIONS.indexOf(color)), ALIGN_DURATION, easeInOutCubic).then((ok) => {
+    if (ok) normalizeRotation();
+  });
+}
+
+function reset() {
+  if (state.spinning) return;
+  sound.unlock();
+  sound.soft();
+  confetti.clear();
+  state.spins = 0;
+  state.hasSpun = false;
+  state.selectedId = null;
+  updateCounter();
+  updateLastResult(null);
+  updateSpinLabel();
+  updateRadios(null);
+  wheel.setHighlight(null);
+  applyFinish(COLOR_OPTIONS[0]);
+  showIdleResult();
+  restartAnimation(dom.phones, 'is-changing');
+  const diff = mod(-mod(state.rotation, 360) + 180, 360) - 180;
+  animateRotation(state.rotation + diff, RESET_DURATION, easeInOutCubic).then((ok) => {
+    if (ok) setRotation(0);
+  });
+  announce('Reset complete. Spin counter cleared.');
+}
+
+/* ---------- Setup ---------- */
+function renderSwatches() {
+  const fragment = document.createDocumentFragment();
+  COLOR_OPTIONS.forEach((color) => {
+    const label = document.createElement('label');
+    label.className = 'swatch';
+    label.style.setProperty('--sw-light', color.finish.light);
+    label.style.setProperty('--sw-base', color.finish.base);
+    label.style.setProperty('--sw-dark', color.finish.dark);
+    label.style.setProperty('--sw-accent', color.accent);
+
+    const input = document.createElement('input');
+    input.type = 'radio';
+    input.name = 'finish';
+    input.value = color.id;
+    input.className = 'swatch__input';
+    input.setAttribute('aria-describedby', `swatch-desc-${color.id}`);
+
+    const chip = document.createElement('span');
+    chip.className = 'swatch__chip';
+    chip.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'swatch__name';
+    name.textContent = color.name;
+
+    const desc = document.createElement('span');
+    desc.className = 'swatch__tagline';
+    desc.id = `swatch-desc-${color.id}`;
+    desc.textContent = color.tagline;
+
+    label.append(input, chip, name, desc);
+    fragment.appendChild(label);
+  });
+  dom.swatches.replaceChildren(fragment);
+
+  dom.swatches.addEventListener('change', (event) => {
+    const input = event.target;
+    if (input instanceof HTMLInputElement && input.checked) selectManually(input.value);
+  });
+}
+
+function setupSoundToggle() {
+  const render = () => {
+    dom.soundBtn.setAttribute('aria-pressed', String(sound.enabled));
+    dom.soundBtn.title = sound.enabled ? 'Mute sound effects' : 'Turn sound effects on';
+  };
+  dom.soundBtn.addEventListener('click', () => {
+    sound.setEnabled(!sound.enabled);
+    render();
+    announce(sound.enabled ? 'Sound effects on' : 'Sound effects muted');
+  });
+  render();
+}
+
+function setupScreenDate() {
+  try {
+    dom.screenDate.textContent = new Intl.DateTimeFormat('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    }).format(new Date());
+  } catch {
+    /* keep static fallback */
+  }
+}
+
+function init() {
+  renderSwatches();
+  setupSoundToggle();
+  setupScreenDate();
+  applyFinish(COLOR_OPTIONS[0]);
+  showIdleResult();
+  setRotation(0);
+  updateSpinLabel();
+
+  dom.spinBtn.addEventListener('click', spin);
+  dom.resetBtn.addEventListener('click', reset);
+  document.body.classList.add('is-ready');
+}
+
+init();
