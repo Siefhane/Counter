@@ -1,19 +1,41 @@
-# Getting Started
-Install the dependencies and run the project
+# iPhone Color Roulette
+
+An interactive, Apple-inspired website that randomly picks an iPhone finish with an animated roulette wheel, then previews it on a detailed CSS iPhone Pro Max mockup (front and back).
+
+Built with plain HTML, CSS and JavaScript (ES modules). No framework, build step or backend.
+
+## Features
+- Four-segment SVG wheel with a ~4.7 s eased spin, pointer flick and peg ticks
+- Unbiased random draw using `crypto.getRandomValues`; the winner is read back from the wheel's final angle
+- Spin Again, Reset and spin counter
+- Manual color picker, result card with reveal animation, confetti
+- Optional synthesized sound effects with a mute toggle
+- Keyboard accessible, visible focus states, reduced-motion support
+
+## Project structure
 ```
-npm install
-npm start
+index.html
+css/styles.css
+js/app.js       UI controller
+js/colors.js    color options (edit here to change finishes)
+js/wheel.js     wheel rendering & geometry
+js/random.js    unbiased random helpers
+js/audio.js     sound effects
+js/confetti.js  celebration effect
+assets/favicon.svg
 ```
 
-Head over to https://vitejs.dev/ to learn more about configuring vite
-## About Scrimba
+## Run locally
+ES modules need an HTTP server (not `file://`):
+```
+npx serve .
+# or
+python3 -m http.server 8000
+```
 
-At Scrimba our goal is to create the best possible coding school at the cost of a gym membership! 💜
-If we succeed with this, it will give anyone who wants to become a software developer a realistic shot at succeeding, regardless of where they live and the size of their wallets 🎉
-The Fullstack Developer Path aims to teach you everything you need to become a Junior Developer, or you could go further with one of our advanced courses 🚀
+## Deploy
+- **Netlify:** connect the repo; `netlify.toml` publishes the root with no build command.
+- **GitHub Pages:** Settings → Pages → deploy from branch `main`, folder `/ (root)`.
 
-- [Our courses](https://scrimba.com/courses)
-- [The Frontend Career Path](https://scrimba.com/fullstack-path-c0fullstack)
-- [Become a Scrimba Pro member](https://scrimba.com/pricing)
-
-Happy Coding!
+## Disclaimer
+Finish names and colors are illustrative concepts, not official Apple specifications. iPhone is a trademark of Apple Inc.; this project is not affiliated with Apple.
