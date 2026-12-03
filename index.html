@@ -35,9 +35,11 @@
           <path d="M16 16 L3 16 A13 13 0 0 1 16 3 Z" fill="#7a2536" />
           <circle cx="16" cy="16" r="3.2" fill="#f5f5f7" />
         </svg>
-        <span class="brand__name">iPhone Color Roulette</span>
+        <span class="brand__name" id="brand-name">iPhone Color Roulette</span>
       </a>
 
+      <div class="header-actions">
+      <button id="language-toggle" class="language-btn" type="button" aria-label="Switch language to Arabic" lang="ar">العربية</button>
       <button id="sound-toggle" class="icon-btn" type="button" aria-pressed="true" aria-label="Sound effects">
         <svg class="icon icon--on" viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor" />
@@ -48,16 +50,17 @@
           <path d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </button>
+      </div>
     </header>
 
     <main id="main">
       <section class="hero" aria-labelledby="hero-title">
-        <p class="eyebrow">Pro Max &middot; Finish Selector</p>
+        <p class="eyebrow" id="hero-eyebrow">Pro Max &middot; Finish Selector</p>
         <h1 id="hero-title">
-          Can&rsquo;t decide?
-          <span class="hero__accent">Let the wheel choose.</span>
+          <span id="hero-question">Can&rsquo;t decide?</span>
+          <span class="hero__accent" id="hero-accent">Let the wheel choose.</span>
         </h1>
-        <p class="hero__lede">
+        <p class="hero__lede" id="hero-lede">
           Four finishes, one spin. Spins are random, avoid repeating your last result, and are saved on this device.
         </p>
       </section>
@@ -116,11 +119,11 @@
 
           <dl class="stats">
             <div class="stats__item">
-              <dt>Saved spins</dt>
+              <dt id="spins-label">Saved spins</dt>
               <dd id="spin-count" class="stats__value">0</dd>
             </div>
             <div class="stats__item">
-              <dt>Last result</dt>
+              <dt id="last-result-label">Last result</dt>
               <dd id="last-result" class="stats__value stats__value--text">&mdash;</dd>
             </div>
           </dl>
@@ -172,7 +175,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption class="device__label">Front</figcaption>
+              <figcaption class="device__label" id="front-label">Front</figcaption>
             </figure>
 
             <!-- Back view -->
@@ -197,7 +200,7 @@
                   </div>
                 </div>
               </div>
-              <figcaption class="device__label">Back</figcaption>
+              <figcaption class="device__label" id="back-label">Back</figcaption>
             </figure>
           </div>
 
@@ -214,7 +217,7 @@
           </article>
 
           <fieldset class="picker" id="picker">
-            <legend class="picker__legend">Or choose a finish yourself</legend>
+            <legend class="picker__legend" id="picker-legend">Or choose a finish yourself</legend>
             <div class="swatches" id="swatches"></div>
           </fieldset>
 
@@ -249,7 +252,7 @@
     </main>
 
     <footer class="site-footer">
-      <p>
+      <p id="disclaimer">
         Finish names and colors are illustrative concepts created for this roulette. They are not official Apple
         product finishes or specifications. iPhone is a trademark of Apple Inc.; this project is not affiliated with or
         endorsed by Apple.

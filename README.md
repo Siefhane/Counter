@@ -10,6 +10,7 @@ Built with plain HTML, CSS and JavaScript (ES modules). No framework, build step
 - The winner is read back from the wheel's final angle
 - Spin history saved in browser storage across reloads; Reset does not erase saved results
 - Finish Finder asks six style questions, compares match scores and explains its recommendation
+- English and Arabic interface with right-to-left layout; language preference is saved on this device
 - Manual color picker, result card with reveal animation, confetti
 - Optional synthesized sound effects with a mute toggle
 - Keyboard accessible, visible focus states, reduced-motion support

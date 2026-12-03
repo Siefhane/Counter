@@ -34,7 +34,7 @@
   --radius-xl: 32px;
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --font: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Helvetica Neue', 'Segoe UI',
-    Roboto, Helvetica, Arial, sans-serif;
+    Roboto, 'Noto Sans Arabic', Tahoma, Arial, sans-serif;
 
   --finish-light: #4b4d52;
   --finish-base: #26272b;
@@ -221,6 +221,31 @@ button {
   transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--ease-out);
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.language-btn {
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-size: 0.85rem;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s, transform 0.2s var(--ease-out);
+}
+
+.language-btn:hover {
+  transform: translateY(-1px);
+  border-color: color-mix(in srgb, var(--ambient) 65%, transparent);
+  background: color-mix(in srgb, var(--ambient) 12%, transparent);
+}
+
 .icon-btn:hover {
   background: rgba(255, 255, 255, 0.1);
 }
@@ -232,6 +257,47 @@ button {
 .icon {
   width: 20px;
   height: 20px;
+}
+
+html[dir='rtl'] body {
+  font-family: Tahoma, 'Noto Sans Arabic', Arial, var(--font);
+}
+
+html[dir='rtl'] .hero,
+html[dir='rtl'] .site-footer,
+html[dir='rtl'] .result__body,
+html[dir='rtl'] .finish-chat,
+html[dir='rtl'] .history-panel {
+  text-align: right;
+}
+
+html[dir='rtl'] .stats__item + .stats__item {
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+
+html[dir='rtl'] .history__time {
+  text-align: left;
+}
+
+html[dir='rtl'] .chat-message--user {
+  justify-content: flex-start;
+}
+
+html[dir='rtl'] .chat-message__bubble {
+  border-radius: 18px 18px 5px 18px;
+}
+
+html[dir='rtl'] .chat-message--user .chat-message__bubble {
+  border-radius: 18px 18px 18px 5px;
+}
+
+html[dir='rtl'] .chat-score__value {
+  text-align: left;
+}
+
+html[dir='rtl'] .chat-score__track {
+  direction: ltr;
 }
 
 .icon-btn[aria-pressed='true'] .icon--off,
