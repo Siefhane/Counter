@@ -5,7 +5,7 @@ An interactive, Apple-inspired website that randomly picks an iPhone finish with
 Built with plain HTML, CSS and JavaScript (ES modules). No framework, build step or backend.
 
 ## Features
-- Two-segment SVG wheel for Glacier and Burgundy with a ~4.7 s eased spin, pointer flick and peg ticks
+- Four-segment SVG wheel for Black, Silver, Glacier and Burgundy with a ~4.7 s eased spin, pointer flick and peg ticks
 - Unbiased random draw using `crypto.getRandomValues`; consecutive spins avoid repeating the same finish
 - The winner is read back from the wheel's final angle
 - Spin history saved in browser storage across reloads; Reset does not erase saved results
@@ -18,7 +18,7 @@ Built with plain HTML, CSS and JavaScript (ES modules). No framework, build step
 index.html
 css/styles.css
 js/app.js       UI controller
-js/colors.js    Glacier and Burgundy color options
+js/colors.js    color options (edit here to change finishes)
 js/history.js   persistent local spin-history storage
 js/wheel.js     wheel rendering & geometry
 js/random.js    unbiased random helpers
