@@ -23,32 +23,6 @@
  */
 export const COLOR_OPTIONS = [
   {
-    id: 'black',
-    name: 'Black',
-    tagline: 'Timeless & discreet',
-    description:
-      'A deep, understated graphite-black. Quiet in any setting and easy to pair with every case, strap and desk setup.',
-    swatch: '#232427',
-    accent: '#a9afb9',
-    ink: '#f5f5f7',
-    wheel: ['#45474d', '#121316'],
-    finish: { light: '#4b4d52', base: '#26272b', dark: '#111214' },
-    frame: { light: '#76787e', base: '#3d3e42', dark: '#1b1c1f' },
-  },
-  {
-    id: 'silver',
-    name: 'Silver',
-    tagline: 'Classic brilliance',
-    description:
-      'Bright, crisp and precise. A clean pale-metal look that catches the light and keeps the design feeling minimal.',
-    swatch: '#e2e3e5',
-    accent: '#e4e6ea',
-    ink: '#1d1d1f',
-    wheel: ['#f6f6f7', '#a9acb2'],
-    finish: { light: '#f8f8f9', base: '#e0e1e3', dark: '#b9bbbf' },
-    frame: { light: '#f5f5f6', base: '#c6c8cc', dark: '#878a90' },
-  },
-  {
     id: 'glacier',
     name: 'Glacier',
     tagline: 'Cool & serene',
@@ -66,7 +40,7 @@ export const COLOR_OPTIONS = [
     name: 'Burgundy',
     tagline: 'Rich & bold',
     description:
-      'A wine-dark red with warm depth. Confident and refined, and easily the most expressive of the four.',
+      'A wine-dark red with warm depth. Confident, refined and expressive.',
     swatch: '#5c1b28',
     accent: '#e58c9e',
     ink: '#fbeff1',

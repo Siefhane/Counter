@@ -1083,7 +1083,7 @@ button {
 }
 
 .result[data-state='idle'] .result__chip {
-  background: conic-gradient(#2a2b2f 0 25%, #e0e1e3 0 50%, #c2d8e4 0 75%, #6a2533 0);
+  background: conic-gradient(#c3d8e4 0 50%, #5c1b28 0);
   opacity: 0.75;
 }
 
@@ -1179,8 +1179,89 @@ button {
 
 .swatches {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
+}
+
+.history-panel {
+  grid-column: 1 / -1;
+}
+
+.history__head {
+  justify-content: space-between;
+  align-items: center;
+}
+
+.history__heading {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.history__count {
+  color: var(--dim);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.history__empty,
+.history__notice {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.history__notice:not([hidden]) {
+  margin-top: 14px;
+  color: #ffb6b6;
+}
+
+.history__list {
+  display: grid;
+  gap: 8px;
+  max-height: 340px;
+  margin: 0;
+  padding: 0 8px 0 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.history__item {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  min-height: 58px;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.history__number {
+  color: var(--dim);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.history__finish {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+}
+
+.history__swatch {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+}
+
+.history__time {
+  color: var(--dim);
+  font-size: 0.78rem;
+  text-align: right;
 }
 
 .swatch {
@@ -1288,6 +1369,7 @@ button {
 .is-ready .hero > :nth-child(3) { animation-delay: 0.16s; }
 .is-ready .stage { animation-delay: 0.22s; }
 .is-ready .showcase { animation-delay: 0.32s; }
+.is-ready .history-panel { animation-delay: 0.42s; }
 
 /* 10. Responsive & motion -------------------------------------------------- */
 @media (min-width: 640px) {
@@ -1332,12 +1414,18 @@ button {
     height: 44px;
   }
 
-  .swatches {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .brand__name {
     font-size: 0.9rem;
+  }
+
+  .history__item {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .history__time {
+    grid-column: 2;
+    text-align: left;
   }
 }
 

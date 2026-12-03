@@ -3,6 +3,7 @@ import { randomInt, randomFloat } from './random.js';
 import { createWheel, mod } from './wheel.js';
 import { sound } from './audio.js';
 import { createConfetti } from './confetti.js';
+import { loadSpinHistory, saveSpinHistory } from './history.js';
 
 /* ---------- Config ---------- */
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -37,13 +38,26 @@ const dom = {
   screenDate: $('screen-date'),
   status: $('sr-status'),
   confetti: $('confetti'),
+  historyCount: $('history-count'),
+  historyEmpty: $('history-empty'),
+  historyList: $('spin-history'),
+  historyNotice: $('history-notice'),
 };
 
 /* ---------- State ---------- */
+let historyLoadError = null;
+let savedHistory = [];
+try {
+  savedHistory = loadSpinHistory();
+} catch (error) {
+  historyLoadError = error;
+}
+
 const state = {
   rotation: 0, // degrees, clockwise
   spinning: false,
-  spins: 0,
+  history: savedHistory,
+  lastSpinId: savedHistory[savedHistory.length - 1]?.colorId ?? null,
   hasSpun: false,
   selectedId: null,
 };
@@ -176,8 +190,52 @@ function updateRadios(id) {
 }
 
 function updateCounter() {
-  dom.spinCount.textContent = String(state.spins);
+  dom.spinCount.textContent = String(state.history.length);
   restartAnimation(dom.spinCount, 'is-bumped');
+}
+
+function showHistoryNotice(message = '') {
+  dom.historyNotice.textContent = message;
+  dom.historyNotice.hidden = !message;
+}
+
+function renderHistory() {
+  const total = state.history.length;
+  dom.historyCount.textContent = `${total} saved`;
+  dom.historyEmpty.hidden = total > 0;
+
+  const fragment = document.createDocumentFragment();
+  state.history.slice().reverse().forEach((record, index) => {
+    const color = byId.get(record.colorId);
+    const item = document.createElement('li');
+    item.className = 'history__item';
+
+    const number = document.createElement('span');
+    number.className = 'history__number';
+    number.textContent = `#${total - index}`;
+
+    const finish = document.createElement('span');
+    finish.className = 'history__finish';
+    const swatch = document.createElement('span');
+    swatch.className = 'history__swatch';
+    swatch.setAttribute('aria-hidden', 'true');
+    swatch.style.backgroundColor = color?.swatch ?? '#777';
+    const name = document.createElement('span');
+    name.textContent = color?.name ?? record.colorId;
+    finish.append(swatch, name);
+
+    const time = document.createElement('time');
+    time.className = 'history__time';
+    time.dateTime = record.spunAt;
+    time.textContent = new Intl.DateTimeFormat(undefined, {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(record.spunAt));
+
+    item.append(number, finish, time);
+    fragment.appendChild(item);
+  });
+  dom.historyList.replaceChildren(fragment);
 }
 
 function updateLastResult(color) {
@@ -243,15 +301,16 @@ async function spin() {
   wheel.setHighlight(null);
   announce('Spinning the wheel…');
 
-  // 1. Pick the winner with an unbiased, cryptographically secure draw.
-  const winnerIndex = randomInt(COLOR_OPTIONS.length);
+  // Avoid repeating the previous spin while keeping the remaining choices random.
+  const availableOptions = COLOR_OPTIONS
+    .map((color, index) => ({ color, index }))
+    .filter(({ color }) => color.id !== state.lastSpinId);
+  const choices = availableOptions.length ? availableOptions : COLOR_OPTIONS.map((color, index) => ({ color, index }));
+  const winnerIndex = choices[randomInt(choices.length)].index;
   // 2. Land somewhere inside that segment, away from the edges.
   const offsetInSegment = 0.12 + randomFloat() * 0.76;
   const landingLocalAngle = (winnerIndex + offsetInSegment) * wheel.segmentAngle;
   const desired = mod(-landingLocalAngle, 360);
-
-  state.spins += 1;
-  updateCounter();
 
   const fast = reducedMotion.matches;
   // Short wind-up pull-back before the release.
@@ -267,14 +326,38 @@ async function spin() {
   //    so what the pointer shows is always what the page reports.
   const landed = COLOR_OPTIONS[wheel.indexAt(state.rotation)];
 
-  state.hasSpun = true;
-  setBusy(false);
-  if (!completed) return;
+  if (!completed) {
+    setBusy(false);
+    return;
+  }
 
+  state.hasSpun = true;
+  state.lastSpinId = landed.id;
+  setBusy(false);
   select(landed.id, 'spin');
+  let saveError = historyLoadError;
+  if (historyLoadError) {
+    showHistoryNotice(`Existing history could not be loaded, so this spin was not saved. ${historyLoadError.message}`);
+  } else {
+    const nextHistory = [...state.history, { colorId: landed.id, spunAt: new Date().toISOString() }];
+    try {
+      saveSpinHistory(nextHistory);
+      state.history = nextHistory;
+      updateCounter();
+      renderHistory();
+      showHistoryNotice();
+    } catch (error) {
+      saveError = error;
+      showHistoryNotice(error.message);
+    }
+  }
   updateLastResult(landed);
   celebrate(landed);
-  announce(`The wheel landed on ${landed.name}. ${landed.tagline}.`);
+  announce(
+    saveError
+      ? `The wheel landed on ${landed.name}, but the spin was not saved.`
+      : `The wheel landed on ${landed.name}. ${landed.tagline}.`
+  );
 }
 
 function selectManually(id) {
@@ -293,11 +376,10 @@ function reset() {
   sound.unlock();
   sound.soft();
   confetti.clear();
-  state.spins = 0;
   state.hasSpun = false;
   state.selectedId = null;
-  updateCounter();
-  updateLastResult(null);
+  const latestSpin = state.history[state.history.length - 1];
+  updateLastResult(latestSpin ? byId.get(latestSpin.colorId) : null);
   updateSpinLabel();
   updateRadios(null);
   wheel.setHighlight(null);
@@ -308,7 +390,7 @@ function reset() {
   animateRotation(state.rotation + diff, RESET_DURATION, easeInOutCubic).then((ok) => {
     if (ok) setRotation(0);
   });
-  announce('Reset complete. Spin counter cleared.');
+  announce('Wheel reset. Saved spin history kept.');
 }
 
 /* ---------- Setup ---------- */
@@ -382,9 +464,21 @@ function init() {
   renderSwatches();
   setupSoundToggle();
   setupScreenDate();
-  applyFinish(COLOR_OPTIONS[0]);
-  showIdleResult();
+  renderHistory();
+  updateCounter();
   setRotation(0);
+  const latestSpin = state.history[state.history.length - 1];
+  const latestColor = latestSpin ? byId.get(latestSpin.colorId) : null;
+  if (latestColor) {
+    state.hasSpun = true;
+    select(latestColor.id, 'spin');
+    updateLastResult(latestColor);
+    setRotation(rotationToCenter(COLOR_OPTIONS.indexOf(latestColor)));
+  } else {
+    applyFinish(COLOR_OPTIONS[0]);
+    showIdleResult();
+  }
+  if (historyLoadError) showHistoryNotice(historyLoadError.message);
   updateSpinLabel();
 
   dom.spinBtn.addEventListener('click', spin);
