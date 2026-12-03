@@ -9,6 +9,7 @@ Built with plain HTML, CSS and JavaScript (ES modules). No framework, build step
 - Unbiased random draw using `crypto.getRandomValues`; consecutive spins avoid repeating the same finish
 - The winner is read back from the wheel's final angle
 - Spin history saved in browser storage across reloads; Reset does not erase saved results
+- Finish Finder chat asks three style questions and suggests a matching color
 - Manual color picker, result card with reveal animation, confetti
 - Optional synthesized sound effects with a mute toggle
 - Keyboard accessible, visible focus states, reduced-motion support

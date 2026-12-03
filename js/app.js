@@ -42,6 +42,9 @@ const dom = {
   historyEmpty: $('history-empty'),
   historyList: $('spin-history'),
   historyNotice: $('history-notice'),
+  chatThread: $('chat-thread'),
+  chatOptions: $('chat-options'),
+  chatRestart: $('chat-restart'),
 };
 
 /* ---------- State ---------- */
@@ -65,6 +68,46 @@ const state = {
 const wheel = createWheel(dom.svg, COLOR_OPTIONS);
 const confetti = createConfetti(dom.confetti);
 const byId = new Map(COLOR_OPTIONS.map((c) => [c.id, c]));
+
+const STYLE_QUESTIONS = [
+  {
+    prompt: 'First impression: which style feels closest to yours?',
+    options: [
+      { label: 'Quiet and timeless', scores: { black: 2, silver: 1 } },
+      { label: 'Cool and calm', scores: { glacier: 2 } },
+      { label: 'Rich and expressive', scores: { burgundy: 2 } },
+      { label: 'Bright and polished', scores: { silver: 2 } },
+    ],
+  },
+  {
+    prompt: 'What would you like your phone color to do?',
+    options: [
+      { label: 'Go with everything', scores: { black: 2, silver: 2 } },
+      { label: 'Feel fresh and different', scores: { glacier: 2 } },
+      { label: 'Make a confident statement', scores: { burgundy: 2 } },
+      { label: 'Look clean and classic', scores: { silver: 2, black: 1 } },
+    ],
+  },
+  {
+    prompt: 'Pick the mood you would enjoy seeing every day.',
+    options: [
+      { label: 'Sleek and understated', scores: { black: 2 } },
+      { label: 'Light and peaceful', scores: { glacier: 2 } },
+      { label: 'Warm and distinctive', scores: { burgundy: 2 } },
+      { label: 'Elegant and versatile', scores: { silver: 2 } },
+    ],
+  },
+];
+
+const STYLE_REASONS = {
+  black: 'Your answers lean toward a sleek, understated look that pairs easily with everything.',
+  silver: 'Your answers lean toward a polished, classic finish that feels bright and versatile.',
+  glacier: 'Your answers lean toward a calm, fresh look with a cool hint of color.',
+  burgundy: 'Your answers lean toward a richer, more expressive finish that stands out with confidence.',
+};
+
+let chatStep = 0;
+let chatScores = Object.fromEntries(COLOR_OPTIONS.map((color) => [color.id, 0]));
 
 /* ---------- Easing ---------- */
 const easeOutQuart = (t) => 1 - Math.pow(1 - t, 4);
@@ -236,6 +279,87 @@ function renderHistory() {
     fragment.appendChild(item);
   });
   dom.historyList.replaceChildren(fragment);
+}
+
+function addChatMessage(text, role, action) {
+  const item = document.createElement('li');
+  item.className = `chat-message chat-message--${role}`;
+  const bubble = document.createElement('div');
+  bubble.className = 'chat-message__bubble';
+  const copy = document.createElement('p');
+  copy.textContent = text;
+  bubble.appendChild(copy);
+  if (action) {
+    const button = document.createElement('button');
+    button.className = 'chat-result__button';
+    button.type = 'button';
+    button.dataset.finishId = action.id;
+    button.textContent = `Preview ${action.name}`;
+    bubble.appendChild(button);
+  }
+  item.appendChild(bubble);
+  dom.chatThread.appendChild(item);
+  item.scrollIntoView({ block: 'nearest' });
+}
+
+function showChatQuestion() {
+  const question = STYLE_QUESTIONS[chatStep];
+  addChatMessage(question.prompt, 'assistant');
+  const fragment = document.createDocumentFragment();
+  question.options.forEach((option, index) => {
+    const button = document.createElement('button');
+    button.className = 'chat-option';
+    button.type = 'button';
+    button.dataset.optionIndex = String(index);
+    button.textContent = option.label;
+    fragment.appendChild(button);
+  });
+  dom.chatOptions.replaceChildren(fragment);
+}
+
+function finishChat() {
+  const highestScore = Math.max(...Object.values(chatScores));
+  const topIds = Object.keys(chatScores).filter((id) => chatScores[id] === highestScore);
+  const color = byId.get(topIds[randomInt(topIds.length)]);
+  addChatMessage(
+    `Based on your answers, I’d suggest ${color.name}. ${STYLE_REASONS[color.id]} This is a style match for fun, not a personality test.`,
+    'assistant',
+    color
+  );
+  dom.chatOptions.replaceChildren();
+  dom.chatRestart.hidden = false;
+  announce(`Finish Finder recommends ${color.name}.`);
+}
+
+function resetChat() {
+  chatStep = 0;
+  chatScores = Object.fromEntries(COLOR_OPTIONS.map((color) => [color.id, 0]));
+  dom.chatThread.replaceChildren();
+  dom.chatRestart.hidden = true;
+  addChatMessage('Not sure which finish fits? I’ll ask three quick style questions and suggest one.', 'assistant');
+  showChatQuestion();
+}
+
+function handleChatChoice(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLButtonElement)) return;
+  if (target.dataset.finishId) {
+    selectManually(target.dataset.finishId);
+    return;
+  }
+  if (target.dataset.optionIndex === undefined) return;
+
+  const question = STYLE_QUESTIONS[chatStep];
+  const choice = question.options[Number(target.dataset.optionIndex)];
+  if (!choice) return;
+  addChatMessage(choice.label, 'user');
+  Object.entries(choice.scores).forEach(([id, score]) => {
+    chatScores[id] += score;
+  });
+  chatStep += 1;
+  dom.chatOptions.replaceChildren();
+  if (chatStep < STYLE_QUESTIONS.length) showChatQuestion();
+  else finishChat();
 }
 
 function updateLastResult(color) {
@@ -464,6 +588,7 @@ function init() {
   renderSwatches();
   setupSoundToggle();
   setupScreenDate();
+  resetChat();
   renderHistory();
   updateCounter();
   setRotation(0);
@@ -483,6 +608,9 @@ function init() {
 
   dom.spinBtn.addEventListener('click', spin);
   dom.resetBtn.addEventListener('click', reset);
+  dom.chatOptions.addEventListener('click', handleChatChoice);
+  dom.chatThread.addEventListener('click', handleChatChoice);
+  dom.chatRestart.addEventListener('click', resetChat);
   document.body.classList.add('is-ready');
 }
 
