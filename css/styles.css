@@ -1225,6 +1225,15 @@ button {
   font-size: 0.8rem;
 }
 
+.chat-progress {
+  margin-top: 16px;
+  color: var(--ambient);
+  font-size: 0.72rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .chat-thread {
   display: flex;
   flex-direction: column;
@@ -1266,6 +1275,67 @@ button {
 
 .chat-message__bubble p {
   margin: 0;
+}
+
+.chat-analytics {
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+.chat-analytics__summary {
+  color: var(--text);
+}
+
+.chat-analytics__label {
+  margin-top: 14px !important;
+  color: var(--dim);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.chat-scores {
+  display: grid;
+  gap: 9px;
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-score {
+  display: grid;
+  grid-template-columns: minmax(70px, 0.6fr) minmax(80px, 1fr) 38px;
+  align-items: center;
+  gap: 9px;
+  font-size: 0.76rem;
+}
+
+.chat-score__name {
+  color: var(--muted);
+}
+
+.chat-score__track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.chat-score__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--score-color);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--score-color) 45%, transparent);
+  transition: width 0.5s var(--ease-out);
+}
+
+.chat-score__value {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
 }
 
 .chat-options {

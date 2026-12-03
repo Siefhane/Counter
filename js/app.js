@@ -45,6 +45,7 @@ const dom = {
   chatThread: $('chat-thread'),
   chatOptions: $('chat-options'),
   chatRestart: $('chat-restart'),
+  chatProgress: $('chat-progress'),
 };
 
 /* ---------- State ---------- */
@@ -71,30 +72,57 @@ const byId = new Map(COLOR_OPTIONS.map((c) => [c.id, c]));
 
 const STYLE_QUESTIONS = [
   {
-    prompt: 'First impression: which style feels closest to yours?',
+    prompt: 'What kind of first impression do you like?',
     options: [
-      { label: 'Quiet and timeless', scores: { black: 2, silver: 1 } },
-      { label: 'Cool and calm', scores: { glacier: 2 } },
-      { label: 'Rich and expressive', scores: { burgundy: 2 } },
-      { label: 'Bright and polished', scores: { silver: 2 } },
+      { label: 'Understated and timeless', scores: { black: 3, silver: 1 } },
+      { label: 'Bright and polished', scores: { silver: 3, glacier: 1 } },
+      { label: 'Fresh and calm', scores: { glacier: 3, silver: 1 } },
+      { label: 'Rich and expressive', scores: { burgundy: 3 } },
     ],
   },
   {
-    prompt: 'What would you like your phone color to do?',
+    prompt: 'How visible should your phone color be?',
     options: [
-      { label: 'Go with everything', scores: { black: 2, silver: 2 } },
-      { label: 'Feel fresh and different', scores: { glacier: 2 } },
-      { label: 'Make a confident statement', scores: { burgundy: 2 } },
-      { label: 'Look clean and classic', scores: { silver: 2, black: 1 } },
+      { label: 'Low-key; it should blend in', scores: { black: 3, silver: 1 } },
+      { label: 'Subtle, with a little light', scores: { silver: 3, black: 1 } },
+      { label: 'A cool hint of color', scores: { glacier: 3, silver: 1 } },
+      { label: 'Noticeable and distinctive', scores: { burgundy: 3 } },
     ],
   },
   {
-    prompt: 'Pick the mood you would enjoy seeing every day.',
+    prompt: 'Which colors do you usually gravitate toward?',
     options: [
-      { label: 'Sleek and understated', scores: { black: 2 } },
-      { label: 'Light and peaceful', scores: { glacier: 2 } },
-      { label: 'Warm and distinctive', scores: { burgundy: 2 } },
-      { label: 'Elegant and versatile', scores: { silver: 2 } },
+      { label: 'Dark neutrals', scores: { black: 3, burgundy: 1 } },
+      { label: 'Pale neutrals and metallics', scores: { silver: 3, glacier: 1 } },
+      { label: 'Cool blues and soft tones', scores: { glacier: 3, silver: 1 } },
+      { label: 'Warm, deep shades', scores: { burgundy: 3, black: 1 } },
+    ],
+  },
+  {
+    prompt: 'What matters most when choosing a finish?',
+    options: [
+      { label: 'Easy to pair with cases and accessories', scores: { black: 3, silver: 2 } },
+      { label: 'A clean, bright look', scores: { silver: 3, glacier: 1 } },
+      { label: 'A calm color that still feels different', scores: { glacier: 3, silver: 1 } },
+      { label: 'A strong accent that feels personal', scores: { burgundy: 3 } },
+    ],
+  },
+  {
+    prompt: 'Pick the everyday mood you want from your phone.',
+    options: [
+      { label: 'Sleek and composed', scores: { black: 3, silver: 1 } },
+      { label: 'Crisp and classic', scores: { silver: 3, black: 1 } },
+      { label: 'Light and peaceful', scores: { glacier: 3 } },
+      { label: 'Confident and warm', scores: { burgundy: 3 } },
+    ],
+  },
+  {
+    prompt: 'How do you feel about your choice standing out over time?',
+    options: [
+      { label: 'I prefer a dependable classic', scores: { black: 3, silver: 2 } },
+      { label: 'I like bright, refined details', scores: { silver: 3 } },
+      { label: 'I want a refreshing change', scores: { glacier: 3 } },
+      { label: 'I enjoy a bold signature look', scores: { burgundy: 3 } },
     ],
   },
 ];
@@ -304,6 +332,7 @@ function addChatMessage(text, role, action) {
 
 function showChatQuestion() {
   const question = STYLE_QUESTIONS[chatStep];
+  dom.chatProgress.textContent = `Question ${chatStep + 1} of ${STYLE_QUESTIONS.length}`;
   addChatMessage(question.prompt, 'assistant');
   const fragment = document.createDocumentFragment();
   question.options.forEach((option, index) => {
@@ -318,14 +347,78 @@ function showChatQuestion() {
 }
 
 function finishChat() {
-  const highestScore = Math.max(...Object.values(chatScores));
-  const topIds = Object.keys(chatScores).filter((id) => chatScores[id] === highestScore);
-  const color = byId.get(topIds[randomInt(topIds.length)]);
+  const maxScores = Object.fromEntries(
+    COLOR_OPTIONS.map((color) => [
+      color.id,
+      STYLE_QUESTIONS.reduce(
+        (total, question) =>
+          total + Math.max(...question.options.map((option) => option.scores[color.id] ?? 0)),
+        0
+      ),
+    ])
+  );
+  const ranked = COLOR_OPTIONS.map((color) => ({
+    color,
+    percentage: Math.round((chatScores[color.id] / maxScores[color.id]) * 100),
+  })).sort((a, b) => b.percentage - a.percentage);
+  const leadingScore = ranked[0].percentage;
+  const topChoices = ranked.filter((entry) => entry.percentage === leadingScore);
+  const recommendation = topChoices[randomInt(topChoices.length)];
+  const color = recommendation.color;
+  const runnerUp = ranked.find((entry) => entry.color.id !== color.id);
+  const margin = recommendation.percentage - runnerUp.percentage;
+  const confidence = margin >= 20 ? 'Clear preference' : margin >= 8 ? 'Good fit' : 'Close call';
+  dom.chatProgress.textContent = 'Your style match';
+  const analysisText =
+    margin === 0
+      ? `Your answers tie ${color.name} with ${runnerUp.color.name}. ${STYLE_REASONS[color.id]}`
+      : `${color.name} leads ${runnerUp.color.name} by ${margin} points. ${STYLE_REASONS[color.id]}`;
+
+  const analytics = document.createElement('div');
+  analytics.className = 'chat-analytics';
+  const summary = document.createElement('p');
+  summary.className = 'chat-analytics__summary';
+  summary.textContent = `${confidence}. ${analysisText} ${runnerUp.color.name} scores ${runnerUp.percentage}%.`;
+  analytics.appendChild(summary);
+
+  const heading = document.createElement('p');
+  heading.className = 'chat-analytics__label';
+  heading.textContent = 'Match scores from your answers';
+  analytics.appendChild(heading);
+  const list = document.createElement('ul');
+  list.className = 'chat-scores';
+  ranked.forEach(({ color: option, percentage }) => {
+    const item = document.createElement('li');
+    item.className = 'chat-score';
+    const label = document.createElement('span');
+    label.className = 'chat-score__name';
+    label.textContent = option.name;
+    const track = document.createElement('span');
+    track.className = 'chat-score__track';
+    track.setAttribute('role', 'meter');
+    track.setAttribute('aria-label', `${option.name} match`);
+    track.setAttribute('aria-valuemin', '0');
+    track.setAttribute('aria-valuemax', '100');
+    track.setAttribute('aria-valuenow', String(percentage));
+    const fill = document.createElement('span');
+    fill.className = 'chat-score__fill';
+    fill.style.width = `${percentage}%`;
+    fill.style.setProperty('--score-color', option.swatch);
+    track.appendChild(fill);
+    const value = document.createElement('span');
+    value.className = 'chat-score__value';
+    value.textContent = `${percentage}%`;
+    item.append(label, track, value);
+    list.appendChild(item);
+  });
+  analytics.appendChild(list);
+
   addChatMessage(
-    `Based on your answers, I’d suggest ${color.name}. ${STYLE_REASONS[color.id]} This is a style match for fun, not a personality test.`,
+    `Based on your six style preferences, I’d suggest ${color.name}. This is a preference match for fun, not a personality test.`,
     'assistant',
     color
   );
+  dom.chatThread.lastElementChild.querySelector('.chat-message__bubble').appendChild(analytics);
   dom.chatOptions.replaceChildren();
   dom.chatRestart.hidden = false;
   announce(`Finish Finder recommends ${color.name}.`);
@@ -335,8 +428,9 @@ function resetChat() {
   chatStep = 0;
   chatScores = Object.fromEntries(COLOR_OPTIONS.map((color) => [color.id, 0]));
   dom.chatThread.replaceChildren();
+  dom.chatProgress.textContent = `Question 1 of ${STYLE_QUESTIONS.length}`;
   dom.chatRestart.hidden = true;
-  addChatMessage('Not sure which finish fits? I’ll ask three quick style questions and suggest one.', 'assistant');
+  addChatMessage('Not sure which finish fits? I’ll compare six style preferences and show how each color matches.', 'assistant');
   showChatQuestion();
 }
 
